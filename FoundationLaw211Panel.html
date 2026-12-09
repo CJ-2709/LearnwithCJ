@@ -556,8 +556,14 @@ function shareImg(cv,name,msg,app){
       var f=null; try{ f=new File([b],name,{type:"image/png"}); }catch(e){}
       if(f && navigator.canShare && navigator.canShare({files:[f]})){
         // phone: hand the story image itself to Instagram through the share menu
-        hint("Tap <b>Instagram</b> in the share menu, then choose <b>Stories</b>. Your certificate image goes with it. 🎉");
-        navigator.share({files:[f]}).catch(function(){});
+        hint("In the share menu, tap <b>Instagram</b> → <b>Stories</b>. Don't see Instagram? Swipe the row of apps to the end and tap <b>More</b>. If you close the menu, the image is saved and Instagram opens instead.");
+        navigator.share({files:[f]}).catch(function(err){
+          if(err && err.name==="AbortError"){ // student closed the menu: save the image and open Instagram
+            dl(cv,name);
+            hint("✅ Story image saved. Opening Instagram: tap <b>+ → Story</b> and pick the image from your gallery or downloads.");
+            setTimeout(function(){ openApp("instagram://story-camera"); },900);
+          }
+        });
         return;
       }
       dl(cv,name);
