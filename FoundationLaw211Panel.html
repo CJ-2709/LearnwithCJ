@@ -551,11 +551,23 @@ function shareImg(cv,name,msg,app){
     },"image/png");
     return;
   }
-  dl(cv,name);
   if(IS_PHONE){
-    hint("✅ Story image downloaded. Opening Instagram: add the image from your gallery to your Story. If Instagram doesn't open, just post the downloaded image.");
-    setTimeout(function(){ openApp("instagram://story-camera"); },700);
-  } else {
+    cv.toBlob(function(b){
+      var f=null; try{ f=new File([b],name,{type:"image/png"}); }catch(e){}
+      if(f && navigator.canShare && navigator.canShare({files:[f]})){
+        // phone: hand the story image itself to Instagram through the share menu
+        hint("Tap <b>Instagram</b> in the share menu, then choose <b>Stories</b>. Your certificate image goes with it. 🎉");
+        navigator.share({files:[f]}).catch(function(){});
+        return;
+      }
+      dl(cv,name);
+      hint("✅ Story image downloaded. Opening Instagram: tap + → Story and pick the image from your gallery.");
+      setTimeout(function(){ openApp("instagram://story-camera"); },700);
+    },"image/png");
+    return;
+  }
+  dl(cv,name);
+  {
     hint("✅ Story image downloaded. Send it to your phone and post it on your Instagram Story.");
   }
 }
