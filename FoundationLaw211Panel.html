@@ -362,6 +362,20 @@ var done={};
 try{ done = JSON.parse(localStorage.getItem(KEY)||"{}") || {}; }catch(e){ done={}; }
 function saveDone(){ try{ localStorage.setItem(KEY, JSON.stringify(done)); }catch(e){} }
 
+// --- usage counter: one anonymous row per device in CJ Sir's Google Sheet (no names unless the student ticks the box) ---
+var SHEET_URL="https://script.google.com/macros/s/AKfycbx81UONwMCugzKEw9uIDOrsa5jqy1DtC4GNf8lU1GZ0rw3t_VNdja8mkhDMuga9G3eDfA/exec";
+var UID=(function(){ var k="lwcj_law211_uid", v=null; try{ v=localStorage.getItem(k); }catch(e){}
+  if(!v){ v=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); try{ localStorage.setItem(k,v); }catch(e){} } return v; })();
+var DEVICE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)?"Phone":"Laptop";
+function track(ev,extra){
+  if(!SHEET_URL || SHEET_URL.indexOf("https://")!==0) return;
+  var p={id:UID, ev:ev, days:Object.keys(done).length, dev:DEVICE};
+  if(typeof cert!=="undefined" && cert){ if(cert.made) p.cert=1; if(cert.att) p.att=cert.att; }
+  if(extra) for(var k in extra) p[k]=extra[k];
+  try{ fetch(SHEET_URL,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(p)}).catch(function(){}); }catch(e){}
+}
+var _tp=null; function trackProgress(){ clearTimeout(_tp); _tp=setTimeout(function(){ track("progress"); },2500); }
+
 function el(tag, attrs, html){ var e=document.createElement(tag); if(attrs) for(var k in attrs){ if(k==="class") e.className=attrs[k]; else e.setAttribute(k,attrs[k]); } if(html!=null) e.innerHTML=html; return e; }
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
 function hl(s){ var t=esc(s); if(!state.q) return t; var words=state.q.trim().split(/\s+/).filter(Boolean).map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}); if(!words.length) return t; return t.replace(new RegExp("("+words.join("|")+")","gi"),"<mark>$1</mark>"); }
@@ -469,7 +483,7 @@ function celebrate(i, node){
     document.body.appendChild(sp); setTimeout((function(x){return function(){x.remove();};})(sp),950); }
 }
 function toggleDay(i){
-  var wasDone=!!done[i]; if(wasDone) delete done[i]; else done[i]=1; saveDone();
+  var wasDone=!!done[i]; if(wasDone) delete done[i]; else done[i]=1; saveDone(); trackProgress();
   updateProgress(wasDone?0:i); render();
   if(!wasDone){ var node=document.querySelectorAll(".cday")[i-1]; celebrate(i,node); milestone(doneCount()); }
 }
@@ -510,12 +524,13 @@ function renderCert(){
      '<div><label for="cName">Your name</label><input type="text" id="cName" maxlength="40" autocomplete="name" placeholder="e.g. Priya Sharma"></div>'+
      '<div><label for="cAtt">Your CA Foundation attempt</label><input type="text" id="cAtt" maxlength="20" placeholder="e.g. May 2027"></div>'+
      '<label class="pledge"><input type="checkbox" id="cPledge"> <span>I promise I genuinely wrote my answers for all 30 days.</span></label>'+
+     '<label class="pledge"><input type="checkbox" id="cShareName"> <span>Share my name and attempt with CJ Sir so he can see who completed Law-2-11. <i style="opacity:.75">(optional)</i></span></label>'+
      '<button class="cbtn main" id="cMake" disabled>✨ Generate my certificate</button><div class="disc">For motivation only. Not an official certificate.</div>';
     var nm=document.getElementById("cName"), at=document.getElementById("cAtt"), pl=document.getElementById("cPledge"), mk=document.getElementById("cMake");
-    nm.value=cert.name||""; at.value=cert.att||"";
+    nm.value=cert.name||""; at.value=cert.att||""; var sn=document.getElementById("cShareName"); sn.checked=!!cert.optin;
     function chk(){ mk.disabled=!(nm.value.trim().length>1 && at.value.trim().length>1 && pl.checked); }
     nm.oninput=at.oninput=pl.onchange=chk; chk();
-    mk.onclick=function(){ cert.name=nm.value.trim(); cert.att=at.value.trim(); cert.date=cert.date||new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}); cert.made=1; saveCert(); renderCert(); };
+    mk.onclick=function(){ cert.name=nm.value.trim(); cert.att=at.value.trim(); cert.date=cert.date||new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}); cert.made=1; cert.optin=sn.checked?1:0; saveCert(); track("cert", cert.optin?{name:cert.name, optin:1}:{optin:0}); renderCert(); };
     return;
   }
   c.innerHTML='<h3>🏆 Your Certificate of Consistency</h3><img class="certprev" id="cPrev" alt="Your Law-2-11 certificate"><div class="cbtns">'+
@@ -716,6 +731,7 @@ document.getElementById("hideDone").onchange=function(e){ state.hideDone=e.targe
 
 document.getElementById("resetDone").onclick=function(){ if(confirm("Clear your whole calendar?")){ done={}; saveDone(); updateProgress(); render(); } };
 var qb=document.getElementById("qbBtn"); if(QB_URL){ qb.href=QB_URL; qb.innerHTML="📘 Get full Law-2-11 Question Bank"; } else { qb.removeAttribute("href"); qb.classList.add("soon"); qb.innerHTML="📘 Full Law-2-11 Question Bank<small>Coming soon</small>"; qb.style.cursor="default"; }
+setTimeout(function(){ track("open"); },1200);
 var topBtn=document.getElementById("toTop");
 var botBtn=document.getElementById("toBottom");
 function arrows(){ var y=window.scrollY, max=document.documentElement.scrollHeight-window.innerHeight;
